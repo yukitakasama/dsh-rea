@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "REA — 万物皆可逆向",
-    "description": "接入本地 REA MCP 服务器（npm: rea-agents），让 Agent 反编译与逆向：原生二进制伪代码、APK 类与方法 Java 源码、JS/Electron 应用、.NET 程序集、固件与网站。工具以 mcp__rea__* 出现。"
+    "title": "REA — 按需加载的逆向工程工具",
+    "description": "按需加载的逆向工程工具箱。模型平时只看到 rea_tools 元工具，搜索并加载所需定义后才以 mcp__rea__* 暴露；首次搜索或加载时才启动 REA。"
   }
 }

@@ -1,9 +1,9 @@
 {
   "name": "dsh-rea",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
-  "description": "REA (Reverse Engineer Anything) MCP bridge for DeepSeek Harness — reverse engineer/decompile native binaries, APK classes & resources, .NET assemblies, JS/Electron apps, firmware and websites through mcp__rea__* tools.",
+  "description": "Lazy-loading REA (Reverse Engineer Anything) toolkit for DeepSeek Harness: a single small rea_tools meta-tool on demand discovers and loads mcp__rea__* definitions without paying their schema cost up front.",
   "license": "MIT",
   "icon": "./icon.svg",
   "keywords": [
@@ -11,29 +11,39 @@
     "deepseek-harness",
     "mcp",
     "reverse-engineering",
-    "decompiler"
+    "decompiler",
+    "lazy-loading"
   ],
+  "main": "./src/index.js",
   "exports": {
+    ".": "./src/index.js",
     "./package.json": "./package.json",
     "./icon.svg": "./icon.svg",
     "./locale/*.json": "./locale/*.json"
   },
   "files": [
+    "src",
     "cordis.patch.yml",
     "dsh.plugin.json",
     "locale/*.json",
     "icon.svg",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "LICENSE"
   ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "node src/index.js"
+  },
   "engines": {
+    "node": ">=22.23.4",
     "dsh": ">=0.2.1-rc.2"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-mcp-client": ">=0.2.1-rc.2"
+    "@deepseek-ai/dsh-scope": ">=0.2.1-rc.2"
   },
   "peerDependenciesMeta": {
-    "@deepseek-ai/dsh-mcp-client": {
+    "@deepseek-ai/dsh-scope": {
       "optional": true
     }
   },

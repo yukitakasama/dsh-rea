@@ -9,6 +9,24 @@ dsh plugin --profile "$env:DSH_PROFILE" add github:Fanqi89/dsh-rea#v1.1.0
 
 ---
 
+## v1.7.0 — 2026-12-19（懒加载 fork）
+
+由 [yukitakasama/dsh-rea](https://github.com/yukitakasama/dsh-rea) 维护，基于 Fanqi89/dsh-rea v1.6.1（MIT）。
+
+**主题：从配置型急加载桥改为真正的宿主级按需加载。**
+
+- 移除上游 `cordis.patch.yml` 中注入 `@deepseek-ai/dsh-mcp-client` 的单行配置，改为 `rea-lazy` 自有插件行与 `src/index.js` 入口。
+- 启动只注册 `rea_tools` 元工具；不启动 REA、不拉取工具目录、不发目录 guidance 或 255 个 schema。
+- 新增 `search` / `load` / `unload` / `loaded`：search 默认返回 8 条（上限 20）名称和最多 240 字符的描述；load 按 1–20 个精确原始名只为当前 agent 注册 `mcp__rea__*` 定义。
+- 自托管最小 MCP stdio 客户端：首次 search/load 才启动；支持 tools/list 分页、20 分钟默认调用超时、AbortSignal 取消、协议错误、崩溃后按需重启；无运行时 npm 依赖。
+- 支持 `tools/list_changed` 目录失效与加载定义校正（按描述和输入 schema 指纹）；agent/插件销毁时清理 scope 与子进程。
+- schema 清洗只移除含孤立 UTF-16 代理项的 pattern，保留合法代理对及其他 pattern；统一文本/资源/结构化结果渲染。
+- 保留上游本地入口、预置 Node、6.7.0 回退与 npx 策略；修复 Node 主版本 ≥27 的支持版本判断。
+- 新增 19 项测试（schema、启动策略、真实子进程 stdio 生命周期、按 agent 管理及端到端）；不依赖外部 REA 即可运行。
+- `docs/` 与 `scripts/` 为上游 1.6.x 资料，保留历史用途；1.7 的正确用法以新 README 为准。
+
+---
+
 ## v1.6.1 — 2026-11-19
 
 **主题：修 6.9.0 的工具 schema 被 DSH 拒绝的问题 —— 启动器改成 stdio 代理，只剥掉 DSH 不认的

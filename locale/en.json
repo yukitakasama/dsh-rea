@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "REA — Reverse Engineer Anything",
-    "description": "Bridges the local REA MCP server (npm: rea-agents) so the agent can decompile and reverse engineer native binaries, APK classes and methods, JS/Electron apps, .NET assemblies, firmware and websites. Tools appear as mcp__rea__*."
+    "title": "REA — lazy reverse-engineering tools",
+    "description": "On-demand reverse-engineering toolkit. A single rea_tools meta-tool searches for and loads only the REA definitions an agent needs; tools are exposed as mcp__rea__* and REA starts only when first requested."
   }
 }
