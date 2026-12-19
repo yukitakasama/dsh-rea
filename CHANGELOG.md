@@ -20,9 +20,10 @@ dsh plugin --profile "$env:DSH_PROFILE" add github:Fanqi89/dsh-rea#v1.1.0
 - 新增 `search` / `load` / `unload` / `loaded`：search 默认返回 8 条（上限 20）名称和最多 240 字符的描述；load 按 1–20 个精确原始名只为当前 agent 注册 `mcp__rea__*` 定义。
 - 自托管最小 MCP stdio 客户端：首次 search/load 才启动；支持 tools/list 分页、20 分钟默认调用超时、AbortSignal 取消、协议错误、崩溃后按需重启；无运行时 npm 依赖。
 - 支持 `tools/list_changed` 目录失效与加载定义校正（按描述和输入 schema 指纹）；agent/插件销毁时清理 scope 与子进程。
-- schema 清洗只移除含孤立 UTF-16 代理项的 pattern，保留合法代理对及其他 pattern；统一文本/资源/结构化结果渲染。
+- 新增 DSH 子集 schema 投影：`anyOf`/可空类型数组转 `oneOf`、去掉 `oneOf` 同级不兼容约束、递归投影对象/数组，丢弃宿主不支持的 `$schema`/格式/范围/正则/交集/元组长度等提示，保留标量 `enum`/`const` 与合法 `required`。原 schema 不变，MCP 服务器仍是最终校验方。修复直接透传导致 PTC 把所有 REA 工具参数显示为 `unknown` 的问题。
+- 实测真实 REA 6.9.0 全部 255 个投影结果通过官方 `assertSupportedJsonSchema`，且 `jsonSchemaToTs` 均生成具体参数类型（0 个 `unknown`）；统一文本/资源/结构化结果渲染。
 - 保留上游本地入口、预置 Node、6.7.0 回退与 npx 策略；修复 Node 主版本 ≥27 的支持版本判断。
-- 新增 19 项测试（schema、启动策略、真实子进程 stdio 生命周期、按 agent 管理及端到端）；不依赖外部 REA 即可运行。
+- 新增 22 项测试（schema 投影/渲染、启动策略、真实子进程 stdio 生命周期、按 agent 管理及端到端）；不依赖外部 REA 即可运行。
 - `docs/` 与 `scripts/` 为上游 1.6.x 资料，保留历史用途；1.7 的正确用法以新 README 为准。
 
 ---

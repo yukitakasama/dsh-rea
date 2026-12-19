@@ -27,12 +27,111 @@ export function stripLoneSurrogatePatterns(schema) {
   return removed
 }
 
+/** Fallback for tools that omit inputSchema. */
+export const EMPTY_INPUT_SCHEMA = Object.freeze({ type: 'object', properties: {} })
+
+const DSH_SCALAR_TYPES = new Set(['object', 'array', 'string', 'number', 'integer', 'boolean', 'null'])
+const DSH_SCALARS = new Set(['string', 'number', 'integer', 'boolean', 'null'])
+
+function isRecord(value) { return value !== null && typeof value === 'object' && !Array.isArray(value) }
+function isFiniteNumber(value) { return typeof value === 'number' && Number.isFinite(value) }
+function scalarMatches(type, value) {
+  switch (type) {
+    case 'string': return typeof value === 'string'
+    case 'number': return isFiniteNumber(value)
+    case 'integer': return isFiniteNumber(value) && Number.isInteger(value)
+    case 'boolean': return typeof value === 'boolean'
+    case 'null': return value === null
+    default: return false
+  }
+}
+
+/** Keep the descriptive annotations DSH understands; all other annotations are non-semantic hints. */
+function copyAnnotations(source, target) {
+  if (typeof source.description === 'string') target.description = source.description
+  if (typeof source.title === 'string') target.title = source.title
+}
+
+/** Project a raw node whose type is already a single supported type. */
+function projectTyped(source, type) {
+  const out = { type }
+  if (type === 'object') {
+    let properties = null
+    if (isRecord(source.properties)) {
+      const entries = Object.entries(source.properties).map(([key, value]) => [key, projectNode(value)])
+      out.properties = Object.fromEntries(entries)
+      properties = out.properties
+    }
+    if (Array.isArray(source.required) && properties) {
+      const required = [...new Set(source.required.filter(key => typeof key === 'string' && Object.hasOwn(properties, key)))]
+      if (required.length) out.required = required
+    }
+    if (typeof source.additionalProperties === 'boolean') out.additionalProperties = source.additionalProperties
+  } else if (type === 'array') {
+    if (isRecord(source.items)) out.items = projectNode(source.items)
+  } else if (DSH_SCALARS.has(type)) {
+    let enumValid = false
+    if (Array.isArray(source.enum) && source.enum.length > 0 && source.enum.every(value => scalarMatches(type, value))) {
+      out.enum = [...source.enum]
+      enumValid = true
+    }
+    if (Object.hasOwn(source, 'const') && scalarMatches(type, source.const) && (!enumValid || source.enum.includes(source.const))) out.const = source.const
+  }
+  return out
+}
+
+/**
+ * Project one arbitrary JSON Schema node onto the strict subset DSH exposes to model
+ * arguments (single scalar `type`, object properties, array items, scalar enum/const, oneOf
+ * and descriptive annotations). Unsupported validation hints are dropped, not rejected.
+ * Unions become oneOf; DSH has no anyOf/allOf or type arrays.
+ */
+function projectNode(source) {
+  if (!isRecord(source)) return {}
+  const out = {}
+  copyAnnotations(source, out)
+  const branches = Array.isArray(source.oneOf) ? source.oneOf : Array.isArray(source.anyOf) ? source.anyOf : null
+  if (branches) {
+    const projected = branches.map(projectNode)
+    if (projected.length === 1) return Object.assign(out, projected[0])
+    if (projected.length >= 2) { out.oneOf = projected; return out }
+    return out
+  }
+  if (Array.isArray(source.type)) {
+    const types = [...new Set(source.type.filter(type => DSH_SCALAR_TYPES.has(type)))]
+    if (types.length === 1) return Object.assign(out, projectTyped(source, types[0]))
+    if (types.length >= 2) { out.oneOf = types.map(type => projectTyped(source, type)); return out }
+    return out
+  }
+  if (typeof source.type === 'string' && DSH_SCALAR_TYPES.has(source.type)) return Object.assign(out, projectTyped(source, source.type))
+  // Some MCP servers omit type on otherwise unambiguous object/array schemas; infer it so their properties survive DSH projection.
+  if (['properties', 'required', 'additionalProperties'].some(key => Object.hasOwn(source, key))) return Object.assign(out, projectTyped(source, 'object'))
+  if (Object.hasOwn(source, 'items')) return Object.assign(out, projectTyped(source, 'array'))
+  return out
+}
+
+/**
+ * Return a fresh parameter schema accepted by DSH's JSON Schema subset. This is a lossy
+ * projection for argument typing/validation at the host; the original MCP server remains
+ * authoritative for the dropped constraints (ranges, formats, patterns, tuple lengths, etc.).
+ * @param {unknown} schema raw MCP inputSchema
+ */
+export function projectDshSchema(schema) {
+  let projected
+  try { projected = projectNode(schema) } catch { return { type: 'object', properties: {} } }
+  if (projected.type !== undefined || Array.isArray(projected.oneOf)) return projected
+  // A root with no type/union is not useful as an argument schema; default to an open object.
+  return { ...projected, type: 'object', properties: {} }
+}
 /** Turn a raw MCP tool record into an immutable-by-convention descriptor for DSH. */
 export function describeTool(raw) {
   if (!raw || typeof raw !== 'object' || typeof raw.name !== 'string' || !raw.name) throw new Error('REA tools/list returned a tool without a name')
-  const inputSchema = clone(raw.inputSchema && typeof raw.inputSchema === 'object' ? raw.inputSchema : { type: 'object', properties: {} })
-  const removedPatterns = stripLoneSurrogatePatterns(inputSchema)
-  if (inputSchema.type === undefined) inputSchema.type = 'object'
+  const rawSchema = raw.inputSchema && typeof raw.inputSchema === 'object' ? raw.inputSchema : EMPTY_INPUT_SCHEMA
+  // Count the legacy special case for callers that report it, while the projection drops all unsupported patterns.
+  let probe
+  try { probe = clone(rawSchema) } catch { probe = { ...EMPTY_INPUT_SCHEMA } }
+  const removedPatterns = stripLoneSurrogatePatterns(probe)
+  const inputSchema = projectDshSchema(rawSchema)
   const publicName = PUBLIC_PREFIX + raw.name.replace(/[^A-Za-z0-9_-]/g, '_')
   const description = typeof raw.description === 'string' && raw.description.trim() ? raw.description.trim() : `REA tool ${raw.name}`
   return { rawName: raw.name, publicName, description, inputSchema, removedPatterns }

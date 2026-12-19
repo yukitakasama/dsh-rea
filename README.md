@@ -14,7 +14,7 @@
 - **隔离与清理**：不同 agent 的加载集合独立。agent 销毁、插件卸载时释放工具、scope、子进程及其进程树。
 - **失效校正**：REA 发送 `notifications/tools/list_changed` 或进程异常退出后，目录标记为脏；下一次 search/load 重建目录，并对已加载定义按描述与输入 schema 指纹做增删/重新注册。
 - **恢复与较长的原生调用**：崩溃后下一次调用自动起新进程；默认单次工具调用超时 20 分钟，支持取消信号向 REA 传递 `notifications/cancelled`。
-- **兼容处理**：仍会移除含孤立 UTF-16 代理项的 `pattern` 字段（合法的代理对转义、其他 schema 内容保留），并将文本、嵌入资源文本、二进制摘要、仅结构化结果统一成 DSH 可渲染的文本块；工具返回 `isError` 时抛错。
+- **schema 投影与结果渲染**：加载时把 REA 的原始 `inputSchema` 投影到 DSH 支持的 JSON Schema 子集（单值 `type`、对象属性、数组元素、标量 `enum`/`const`、`oneOf` 及描述）。`anyOf` 和可空类型数组转为 `oneOf`，`oneOf` 节点保留分支并去掉不兼容的同级约束，嵌套对象的 `allOf`/格式/数值范围/正则/元组长度等不受支持的约束被丢弃。这样 DSH 能生成具体参数类型并校验支持的约束，而不是退化成 `unknown`；投影仅影响宿主侧类型提示/预校验，REA 仍按原始 schema 做最终校验。无效的 `enum`/`const` 会略去。文本、嵌入资源文本、二进制摘要、仅结构化结果统一成 DSH 可渲染的文本块；工具返回 `isError` 时抛错。
 
 ## 要求的模型行为
 
@@ -57,7 +57,7 @@ dsh plugin --profile web add github:yukitakasama/dsh-rea#<提交 SHA 或标签>
 node --test test/*.test.js
 ```
 
-测试不依赖真实 REA 安装：`test/fixtures/fake-rea.mjs` 是确定性的本地 MCP stdio 服务器，覆盖分页、延迟启动、调用、协议错误、超时、取消、崩溃重启、`list_changed` 刷新和清理；管理器测试覆盖作用域隔离、批量校验、卸载与目录校正。真实 REA 的实机验证结果见发布/提交说明。
+测试不依赖真实 REA 安装（共 22 项）：`test/fixtures/fake-rea.mjs` 是确定性的本地 MCP stdio 服务器，覆盖分页、延迟启动、调用、协议错误、超时、取消、崩溃重启、`list_changed` 刷新和清理；管理器测试覆盖作用域隔离、批量校验、卸载与目录校正；schema 测试覆盖 DSH 子集投影、联合/可空/元组/交集处理、原始 schema 不可变及结果渲染。另用真实 REA 6.9.0 的 255 个 schema 对官方 DSH 校验器与 PTC TypeScript 渲染器做了实测（见提交说明）；它们不是运行单测所需的依赖。
 
 ## 目录与上游资料
 
@@ -65,7 +65,7 @@ node --test test/*.test.js
 - `src/runtime.js`：启动命令与 Node 策略。
 - `src/mcp-stdio.js`：最小 JSON-RPC/MCP stdio 客户端。
 - `src/manager.js`：唯一元工具、按 agent 注册与校正。
-- `src/schema.js`：schema 清洗与结果渲染。
+- `src/schema.js`：面向 DSH 的 schema 子集投影与结果渲染。
 - `cordis.patch.yml`、`dsh.plugin.json`、`locale/`：包元数据和补丁。
 - `docs/`、`scripts/`：上游 1.6.x 的兼容/安装资料，保留供参考；其中的脚本和说明针对旧的急加载行 `rea-mcp`，不是 1.7 懒加载所必需。
 
